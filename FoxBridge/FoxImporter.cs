@@ -420,8 +420,8 @@ namespace FoxBridge
         public void FoxCommand(string commandPath, string sourceDirectory, string foxDbfPath)
         {
             if (string.IsNullOrWhiteSpace(commandPath)) throw new ArgumentNullException(nameof(commandPath));
-
-            string dbfConnectionString = $"Provider=VFPOLEDB.1;Data Source={sourceDirectory};Pooling=False;Mode=Share Deny None;";
+             
+            string dbfConnectionString = $"Provider=VFPOLEDB.1;Data Source={sourceDirectory};Pooling=False;Mode=ReadWrite|Share Deny None;";
             int maxAttempts = 3;
             int delayMs = 5000;
 
@@ -431,17 +431,40 @@ namespace FoxBridge
             {
                 try
                 {
-                    if (!string.IsNullOrWhiteSpace(foxDbfPath) && File.Exists(foxDbfPath))
-                    {
-                        File.Delete(foxDbfPath);
-                    }
-
+                
                     using (OleDbConnection connection = new OleDbConnection(dbfConnectionString))
                     {
                         connection.Open();
-                        using (OleDbCommand command = new OleDbCommand(sql, connection))
+
+                        try
                         {
-                            command.ExecuteNonQuery();
+                            
+                            using (OleDbCommand command = new OleDbCommand(sql, connection))
+                            {
+                                command.ExecuteNonQuery();
+                            }
+
+                             
+                            string sql2 = "INSERT INTO UPS_soshad01 SELECT * FROM ups_temp";
+                            using (OleDbCommand cmd = new OleDbCommand(sql2, connection))
+                            {
+                                cmd.ExecuteNonQuery();
+                            }
+                        }
+                        finally
+                        {
+                           
+                            try
+                            {
+                                using (OleDbCommand cmd = new OleDbCommand("DROP TABLE ups_temp", connection))
+                                {
+                                    cmd.ExecuteNonQuery();
+                                }
+                            }
+                            catch
+                            {
+                                 
+                            }
                         }
                     }  
 
@@ -451,10 +474,10 @@ namespace FoxBridge
                 {
                     if (attempt == maxAttempts)
                     {
-                        throw; 
+                        throw;
                     }
 
-                    Thread.Sleep(delayMs);  
+                    Thread.Sleep(delayMs);
                 }
             }
         }
