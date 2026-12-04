@@ -14,6 +14,17 @@ namespace FoxBridge
     {
         private readonly SimpleFoxReader _reader = new SimpleFoxReader();
 
+        private readonly Action<string> _log;
+
+        public FoxImporter() : this(Console.WriteLine)
+        {
+        }
+
+        public FoxImporter(Action<string> log)
+        {
+            _log = log;
+        }
+
      
         public int LastHeaderCount { get; private set; }
 
@@ -387,7 +398,7 @@ namespace FoxBridge
                 cmd.CommandText = sql;
                 cmd.ExecuteNonQuery();
             }
-            Console.WriteLine($"✔ Auto-created '{stagingTable}' from DBF structure.");
+            _log?.Invoke($"✔ Auto-created '{stagingTable}' from DBF structure.");
         }
 
         private string GenerateSqlCreate(string tableName, List<FoxColumn> columns)
@@ -484,7 +495,7 @@ namespace FoxBridge
         public void SyncToProduction(string stagingTable, string prodTable, MySqlConnection conn)
         {
             string backupTable = prodTable + "_old";
-            Console.WriteLine($"   [SYNC] Iniciando Swap: {stagingTable} -> {prodTable}");
+            _log?.Invoke($"   [SYNC] Iniciando Swap: {stagingTable} -> {prodTable}");
 
             using (var cmd = conn.CreateCommand())
             {
@@ -502,9 +513,9 @@ namespace FoxBridge
                     cmd.ExecuteNonQuery();
 
                     cmd.CommandText = $"DROP TABLE {backupTable};"; cmd.ExecuteNonQuery();
-                    Console.WriteLine($"✔ [EXITO] Tabla '{prodTable}' actualizada.");
+                    _log?.Invoke($"✔ [EXITO] Tabla '{prodTable}' actualizada.");
                 }
-                catch (MySqlException ex) { Console.WriteLine($"❌ ERROR EN SWAP: {ex.Message}"); }
+                catch (MySqlException ex) { _log?.Invoke($"❌ ERROR EN SWAP: {ex.Message}"); }
             }
         }
     }
