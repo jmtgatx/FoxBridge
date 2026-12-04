@@ -8,8 +8,14 @@ this import path.
 
 Add a project reference to `FoxBridge/FoxBridge.csproj`, or reference the built
 `FoxBridge.dll` and its MySql.Data dependency. The library targets .NET Framework
-4.8 and the repository uses MySql.Data 6.9.12. Build the library from this change;
+4.7.2 and the repository uses MySql.Data 6.9.12. Applications targeting .NET
+Framework 4.7.2 or 4.8 can reference it. Build the library from this change;
 an older deployed DLL will not contain `FoxBridgeApi`.
+
+If an existing DLL reference reports that FoxBridge requires .NET Framework 4.8,
+rebuild this library and replace the DLL at the reference's actual path with the
+new `FoxBridge/bin/Release/FoxBridge.dll`, then rebuild the calling project.
+The separate CLI project still targets .NET Framework 4.8.
 
 Supply the connection string from the calling application. The API does not read
 the runner's `.exe.config`, `DbfSourcePath`, or `StagingSuffix` settings.
