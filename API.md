@@ -1,0 +1,67 @@
+# Call FoxBridge from a C# project
+
+`FoxBridgeApi` runs the existing managed DBF-to-MySQL importer inside your
+application. It does not launch `FoxBridgeRunner.exe` or use ODBC/VFPOLEDB for
+this import path.
+
+## Reference
+
+Add a project reference to `FoxBridge/FoxBridge.csproj`, or reference the built
+`FoxBridge.dll` and its MySql.Data dependency. The library targets .NET Framework
+4.8 and the repository uses MySql.Data 6.9.12. Build the library from this change;
+an older deployed DLL will not contain `FoxBridgeApi`.
+
+Supply the connection string from the calling application. The API does not read
+the runner's `.exe.config`, `DbfSourcePath`, or `StagingSuffix` settings.
+
+## Import into an intermediate table
+
+```csharp
+using System.Configuration;
+using FoxBridge;
+
+string connectionString = ConfigurationManager
+    .ConnectionStrings["ArtAppConnection"].ConnectionString;
+
+var bridge = new FoxBridgeApi(connectionString);
+
+FoxImportResult invoices = bridge.Import(
+    @"C:\FoxData\armast01.dbf", "armast01_update");
+
+FoxImportResult customers = bridge.Import(
+    @"C:\FoxData\arcust01.dbf", "arcust01_update");
+
+// Use your real DBF paths above. Only after both imports return successfully,
+// call Update_ARMAST01 and Update_ARCUST01 through your project's database code.
+// invoices.RowsImported and customers.RowsImported contain the imported counts.
+```
+
+The calls are synchronous and sequential. They return `FoxImportResult` with
+`SourcePath`, `TargetTable`, `HeaderRecordCount`, `RowsImported`, and `Duration`.
+The header count includes deleted records; the importer skips those records.
+
+The destination name is used exactly as supplied. `armast01_update` stays
+`armast01_update`, regardless of the runner's suffix settings. Names must start
+with an ASCII letter or underscore and contain at most 64 letters, digits or
+underscores; use the connection string to select the database.
+
+## Errors and existing import behavior
+
+- The API opens and disposes its own connection for each call. It writes no
+  console messages, opens no dialogs, and does not swallow exceptions. In Web
+  Forms, allow exceptions to reach your existing error handler, or catch them
+  where your application normally handles failures. Do not run the downstream
+  stored procedures after a failed import.
+- An existing destination table is **truncated**, then loaded. A failed load
+  can leave that intermediate table empty. The API does not perform a table
+  swap or make the entire replacement transactional. Serialize imports to the
+  same destination.
+- An empty source can successfully load zero rows. The API reports counts but
+  does not apply the runner's swap-specific minimum-row rules or write its
+  `fox_sync_log` entry.
+- The existing reader, schema creation, date conversions and field handling
+  are unchanged. In particular, empty date values currently become
+  `1899-12-30` for DateTime destination columns. This API does not establish
+  equivalence with an SJA import for every DBF field type.
+
+The runner continues to use its original configuration and console behavior.
