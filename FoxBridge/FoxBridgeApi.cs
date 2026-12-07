@@ -39,6 +39,16 @@ namespace FoxBridge
         /// </remarks>
         public FoxImportResult Import(string dbfPath, string targetTable)
         {
+            return Import(dbfPath, targetTable, false);
+        }
+
+        /// <summary>
+        /// Imports a DBF, optionally including its physical record number as fox_rec.
+        /// Deleted records are skipped without renumbering the remaining records.
+        /// </summary>
+        /// <param name="rec">True to include fox_rec; false keeps the original import behavior.</param>
+        public FoxImportResult Import(string dbfPath, string targetTable, bool rec)
+        {
             if (string.IsNullOrWhiteSpace(dbfPath))
                 throw new ArgumentException("A DBF path is required.", nameof(dbfPath));
 
@@ -59,7 +69,7 @@ namespace FoxBridge
             using (var connection = new MySqlConnection(_connectionString))
             {
                 connection.Open();
-                int rowsImported = importer.Import(fullPath, targetTable, connection);
+                int rowsImported = importer.Import(fullPath, targetTable, connection, rec);
                 watch.Stop();
                 return new FoxImportResult(fullPath, targetTable,
                     importer.LastHeaderCount, rowsImported, watch.Elapsed);

@@ -22,6 +22,11 @@ namespace FoxBridge
 
         public DataTable ReadDBF(string filepath)
         {
+            return ReadDBF(filepath, false);
+        }
+
+        public DataTable ReadDBF(string filepath, bool rec)
+        {
             if (!File.Exists(filepath)) throw new FileNotFoundException("DBF not found", filepath);
 
             this.Columns.Clear();
@@ -69,6 +74,14 @@ namespace FoxBridge
                 }
 
                
+                if (rec)
+                {
+                    if (Columns.Exists(c => c.Name.Equals("fox_rec", StringComparison.OrdinalIgnoreCase)))
+                        throw new InvalidDataException("The DBF already contains a fox_rec field; cannot add RECNO().");
+
+                    table.Columns.Add("fox_rec", typeof(int)).SetOrdinal(0);
+                }
+
                 fs.Seek(headerBytes, SeekOrigin.Begin);
 
                 for (int i = 0; i < HeaderRecordCount; i++)
@@ -83,6 +96,7 @@ namespace FoxBridge
                     }
 
                     DataRow row = table.NewRow();
+                    if (rec) row["fox_rec"] = i + 1;
                     foreach (var col in Columns)
                     {
                          
@@ -94,6 +108,11 @@ namespace FoxBridge
                     }
                     table.Rows.Add(row);
                 }
+
+                // Add synthetic schema metadata only after reading physical DBF fields.
+                // fox_rec occupies no bytes in the source file.
+                if (rec)
+                    Columns.Insert(0, new FoxColumn { Name = "fox_rec", Type = 'I', Length = 4, Decimal = 0 });
 
                 return table;
             }

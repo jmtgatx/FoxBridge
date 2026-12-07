@@ -8,8 +8,9 @@ this import path.
 
 Add a project reference to `FoxBridge/FoxBridge.csproj`, or reference the built
 `FoxBridge.dll` and its MySql.Data dependency. The library targets .NET Framework
-4.7.2 and the repository uses MySql.Data 6.9.12. Applications targeting .NET
-Framework 4.7.2 or 4.8 can reference it. Build the library from this change;
+4.7.2. Use the same MySql.Data.dll as the calling application; the project now
+references the DLL in the local timetrack bin directory. Applications targeting
+.NET Framework 4.7.2 or 4.8 can reference it. Build the library from this change;
 an older deployed DLL will not contain `FoxBridgeApi`.
 
 If an existing DLL reference reports that FoxBridge requires .NET Framework 4.8,
@@ -50,6 +51,28 @@ The destination name is used exactly as supplied. `armast01_update` stays
 `armast01_update`, regardless of the runner's suffix settings. Names must start
 with an ASCII letter or underscore and contain at most 64 letters, digits or
 underscores; use the connection string to select the database.
+
+## Include the physical record number
+
+To include the physical FoxPro record number, pass `rec: true`:
+
+```csharp
+var result = bridge.Import(@"C:\FoxData\arcust01.dbf", "arcust01_update", rec: true);
+```
+
+This adds `fox_rec` with the equivalent of `RECNO()` for each imported record.
+Deleted records remain skipped, but their physical positions are counted: if
+record 2 is deleted, surviving records keep numbers 1 and 3. This is not a
+permanent customer identifier; the number describes the current DBF layout.
+New MySQL tables include an INT `fox_rec`; an existing destination gets that
+column if missing, before truncation. An existing `fox_rec` is populated without
+changing its type. A source DBF already containing a field named `fox_rec` is
+rejected when this option is enabled to avoid overwriting its data.
+
+Omit `rec`, or pass `rec: false`, to retain the existing behavior. The original
+two-argument API and existing Runner calls are preserved. The reader tests run
+with `dotnet run --project tests/RecnoReader.Tests` (a .NET 8 SDK is required only
+for this test harness; the FoxBridge library remains on .NET Framework 4.7.2).
 
 ## Errors and existing import behavior
 
