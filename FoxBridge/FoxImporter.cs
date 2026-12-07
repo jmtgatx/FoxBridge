@@ -30,11 +30,16 @@ namespace FoxBridge
 
         public int Import(string dbfPath, string tableName, MySqlConnection conn)
         {
+            return Import(dbfPath, tableName, conn, false);
+        }
+
+        public int Import(string dbfPath, string tableName, MySqlConnection conn, bool rec)
+        {
       
-            DataTable dbfData = _reader.ReadDBF(dbfPath);
+            DataTable dbfData = _reader.ReadDBF(dbfPath, rec);
             this.LastHeaderCount = _reader.HeaderRecordCount;
  
-            EnsureStagingTableExists(tableName, conn, _reader.Columns);
+            EnsureStagingTableExists(tableName, conn, _reader.Columns, rec);
 
        
             return BulkInsertManual(dbfData, tableName, conn);
@@ -379,13 +384,28 @@ namespace FoxBridge
 
       
 
-        private void EnsureStagingTableExists(string stagingTable, MySqlConnection conn, List<FoxColumn> columns)
+        private void EnsureStagingTableExists(string stagingTable, MySqlConnection conn, List<FoxColumn> columns, bool rec)
         {
             using (var cmd = conn.CreateCommand())
             {
                 cmd.CommandText = $"SHOW TABLES LIKE '{stagingTable}';";
                 if (cmd.ExecuteScalar() != null)
                 {  
+                    if (rec)
+                    {
+                        cmd.CommandText = "SELECT COUNT(*) FROM information_schema.COLUMNS " +
+                            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @table AND COLUMN_NAME = 'fox_rec';";
+                        cmd.Parameters.AddWithValue("@table", stagingTable);
+                        bool hasRecordNumber = Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                        cmd.Parameters.Clear();
+
+                        if (!hasRecordNumber)
+                        {
+                            cmd.CommandText = $"ALTER TABLE `{stagingTable}` ADD COLUMN `fox_rec` INT NULL FIRST;";
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
+
                     cmd.CommandText = $"TRUNCATE TABLE {stagingTable}";
                     cmd.ExecuteNonQuery();
                     return;
